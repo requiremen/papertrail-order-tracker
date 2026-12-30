@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local SQLite database files (recreated by `npm run setup`)
+prisma/*.db
+prisma/*.db-journal
+
+.DS_Store
+.env.local

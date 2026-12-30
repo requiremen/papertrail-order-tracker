@@ -1,0 +1,57 @@
+// Prisma schema: the single source of truth for the database structure.
+// After changing it, run `npx prisma migrate dev --name <change>` to create a
+// new SQL migration in prisma/migrations (committed to git).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL") // set in .env
+}
+
+// Notes on types used below:
+// - Calendar dates (receivedOn, stageSince, neededBy) are stored as "YYYY-MM-DD"
+//   strings, not DateTime. Prisma's DateTime is an instant in UTC; reading it back
+//   in a +05:30 timezone can shift the day. A plain string has no timezone, and
+//   ISO strings still sort and compare correctly.
+// - service, stage and heldFrom are String rather than Prisma `enum`, because
+//   SQLite has no native enum type. Allowed values are enforced by Zod and the
+//   domain layer (src/domain) before anything is written.
+
+model Order {
+  reference    String  @id // e.g. "PT-1001"; the business key, so we use it as the primary key
+  customerName String
+  email        String // always stored trimmed + lowercased (see src/domain/email.ts)
+  service      String // POLICE_CERT | APOSTILLE | FINGERPRINT
+  receivedOn   String // YYYY-MM-DD
+  stage        String // RECEIVED | DOCS_CHECKED | SUBMITTED | ISSUED | DELIVERED | ON_HOLD
+  stageSince   String // YYYY-MM-DD, the day the order entered its current stage
+  neededBy     String? // YYYY-MM-DD, customer's own deadline; separate from the SLA due date
+  heldFrom     String? // stage the order left when it went ON_HOLD, otherwise null
+  holdReason   String? // internal only, never shown to customers
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt // Prisma sets this automatically on every update
+
+  history OrderHistory[] // virtual back-relation: no column, lets us `include: { history: true }`
+
+  @@index([email])
+}
+
+// Append-only audit log. The app only ever calls `create` on this table;
+// there is no code path or API route that updates or deletes a row.
+model OrderHistory {
+  id             Int      @id @default(autoincrement())
+  orderReference String
+  order          Order    @relation(fields: [orderReference], references: [reference])
+  action         String // MOVE | HOLD | RESUME | SET_HOLD_REASON
+  field          String // which order field changed: "stage" or "holdReason"
+  fromValue      String?
+  toValue        String?
+  actor          String // name typed by the staff member (no login in this app)
+  createdAt      DateTime @default(now()) // a real instant, so DateTime is right here
+
+  @@index([orderReference, createdAt])
+}

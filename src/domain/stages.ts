@@ -5,8 +5,8 @@ export const STAGES = ['RECEIVED', 'DOCS_CHECKED', 'SUBMITTED', 'ISSUED', 'DELIV
 export type Stage = (typeof STAGES)[number];
 
 /** ON_HOLD is not a step in the sequence; it pauses the order at one of the stages above. */
-export type OrderStage = Stage | 'ON_HOLD';
-export const ORDER_STAGES: readonly OrderStage[] = [...STAGES, 'ON_HOLD'];
+export const ORDER_STAGES = [...STAGES, 'ON_HOLD'] as const;
+export type OrderStage = (typeof ORDER_STAGES)[number];
 
 /** The part of an order that stage transitions read and change. */
 export interface StageState {

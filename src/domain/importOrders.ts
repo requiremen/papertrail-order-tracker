@@ -1,10 +1,9 @@
 import { z } from 'zod';
-import { isValidCalendarDate } from './dates';
 import { findPossibleDuplicates } from './duplicates';
 import { normaliseEmail } from './email';
 import type { Order } from './order';
-import { dueDate, SERVICES } from './sla';
-import { ORDER_STAGES, STAGES, type OrderStage } from './stages';
+import { calendarDateSchema, orderStageSchema, serviceSchema, stageSchema } from './schemas';
+import { dueDate } from './sla';
 
 /**
  * Validation for the seed file (data/orders.json).
@@ -25,21 +24,19 @@ export interface ImportReport {
   problems: ImportProblem[];
 }
 
-const calendarDate = z.string().refine(isValidCalendarDate, 'must be a real date in YYYY-MM-DD form');
-
 // `.nullish().transform(...)` accepts null or a missing key and turns both into null.
-const optionalDate = calendarDate.nullish().transform((v) => v ?? null);
+const optionalDate = calendarDateSchema.nullish().transform((v) => v ?? null);
 
 const rawOrderSchema = z.object({
   reference: z.string().trim().regex(/^PT-\d+$/, 'must look like PT-1234'),
   customerName: z.string().trim().min(1, 'is required'),
   email: z.string().transform(normaliseEmail).pipe(z.string().email('is not a valid email')),
-  service: z.enum(SERVICES),
-  receivedOn: calendarDate,
-  stage: z.enum(ORDER_STAGES as [OrderStage, ...OrderStage[]]),
-  stageSince: calendarDate,
+  service: serviceSchema,
+  receivedOn: calendarDateSchema,
+  stage: orderStageSchema,
+  stageSince: calendarDateSchema,
   neededBy: optionalDate,
-  heldFrom: z.enum(STAGES).nullish().transform((v) => v ?? null),
+  heldFrom: stageSchema.nullish().transform((v) => v ?? null),
   holdReason: z
     .string()
     .nullish()

@@ -67,6 +67,15 @@ export function matchesFilters(order: OrderSummary, filters: OrderFilters): bool
   }
 }
 
+/** Ops list order: open orders by due date (most urgent first), delivered orders last. */
+export function compareForOpsList(a: OrderSummary, b: OrderSummary): number {
+  const aDone = a.stage === 'DELIVERED' ? 1 : 0;
+  const bDone = b.stage === 'DELIVERED' ? 1 : 0;
+  if (aDone !== bDone) return aDone - bDone;
+  if (a.dueDate !== b.dueDate) return a.dueDate < b.dueDate ? -1 : 1;
+  return a.reference.localeCompare(b.reference);
+}
+
 /** References are case-insensitive for lookups ("pt-1003 " finds PT-1003). */
 export function normaliseReference(raw: string): string {
   return raw.trim().toUpperCase();
